@@ -39,12 +39,14 @@ const version = "0.0.129"
 var revision = "HEAD"
 
 var (
-	reLink     = regexp.MustCompile(`\b\w+://\S+\b`)
-	reTag      = regexp.MustCompile(`(\B#\S+|\bnostr:\S+)`)
-	reBech32   = regexp.MustCompile(`\b(?:npub|nsec|note|nprofile|nevent|naddr|nrelay)1[02-9ac-hj-np-z]{20,}\b`)
-	reWordChar = regexp.MustCompile(`[\p{L}\p{N}]`)
-	reLetter   = regexp.MustCompile(`\p{L}`)
-	reJapanese = regexp.MustCompile(`[０-９Ａ-Ｚａ-ｚぁ-ゖァ-ヾ一-鶴]`)
+	reLink         = regexp.MustCompile(`\b\w+://\S+\b`)
+	reTag          = regexp.MustCompile(`(\B#\S+|\bnostr:\S+)`)
+	reBech32       = regexp.MustCompile(`\b(?:npub|nsec|note|nprofile|nevent|naddr|nrelay)1[02-9ac-hj-np-z]{20,}\b`)
+	reWordChar     = regexp.MustCompile(`[\p{L}\p{N}]`)
+	reLetter       = regexp.MustCompile(`\p{L}`)
+	reTrailingWord = regexp.MustCompile(`[A-Za-z0-9]$`)
+	reLeadingWord  = regexp.MustCompile(`^[A-Za-z0-9]`)
+	reJapanese     = regexp.MustCompile(`[０-９Ａ-Ｚａ-ｚぁ-ゖァ-ヾ一-鶴]`)
 
 	relays = []string{
 		"wss://relay-jp.nostr.wirednet.jp",
@@ -223,7 +225,8 @@ func isNoiseWord(s string) bool {
 }
 
 func isWhiteSpace(d *dict.Dict, c []string) bool {
-	return len(c) == 0 || c[0] == "空白"
+	// the IPA dictionary tags a space as 記号,空白
+	return len(c) >= 2 && c[0] == "記号" && c[1] == "空白"
 }
 
 func isSymbolWord(d *dict.Dict, c []string) bool {
@@ -812,28 +815,44 @@ func collectWords(ev *nostr.Event) {
 	seen := map[string]struct{}{}
 	prev := ""
 	prevprev := ""
+	spaced := false
 	where := findWhere(ev)
+
+	// flush appends the word assembled so far. A word counts once per event:
+	// the dedup used to be done on token surfaces, which also skipped every
+	// space after the first and so split "Nostr Advent Tree 2026" into
+	// "Nostr" and "Advent Tree 2026".
+	flush := func() {
+		if prev != "" {
+			key := strings.ToLower(prev)
+			if _, ok := seen[key]; !ok {
+				seen[key] = struct{}{}
+				appendWord(where, ev.PubKey, prev, ev.CreatedAt.Time())
+			}
+		}
+		prev = ""
+		prevprev = ""
+	}
 
 	for _, token := range tokens {
 		cc := token.Features()
 
-		if _, ok := seen[token.Surface]; ok {
-			// ignore word seen
-			continue
-		}
-		seen[token.Surface] = struct{}{}
-
-		// check ignored kind of parts
 		if isWhiteSpace(d, cc) {
+			spaced = true
 			continue
 		}
+		// A space joins only Latin words, as in "Advent Tree"; anywhere else
+		// it ends the word.
+		if spaced && !(reTrailingWord.MatchString(prev) && reLeadingWord.MatchString(token.Surface)) {
+			flush()
+		}
+		spaced = false
+
 		// Treat as a symbol any token that has no letters/digits. The IPA
 		// dictionary classifies operators like "+" and "-" as 名詞 サ変接続,
 		// so without this they would slip through and be ranked.
 		if isSymbolWord(d, cc) || !reWordChar.MatchString(token.Surface) {
-			appendWord(where, ev.PubKey, prev, ev.CreatedAt.Time())
-			prev = ""
-			prevprev = ""
+			flush()
 			continue
 		}
 
@@ -866,8 +885,7 @@ func collectWords(ev *nostr.Event) {
 			if cc[1] == "自立" {
 				// hold the adjective only as a prefix candidate for the
 				// noun that immediately follows; never append it alone
-				appendWord(where, ev.PubKey, prev, ev.CreatedAt.Time())
-				prev = ""
+				flush()
 				prevprev = token.Surface
 				continue
 			}
@@ -878,11 +896,9 @@ func collectWords(ev *nostr.Event) {
 			}
 		}
 
-		appendWord(where, ev.PubKey, prev, ev.CreatedAt.Time())
-		prev = ""
-		prevprev = ""
+		flush()
 	}
-	appendWord(where, ev.PubKey, prev, ev.CreatedAt.Time())
+	flush()
 }
 
 func test() {
