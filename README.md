@@ -18,11 +18,22 @@ This bot replies buzz word ranking summary if you post `バズワードランキ
 go install github.com/mattn/nostr-buzzword@latest
 ```
 
+It needs a dictionary: ipa-neologd and `userdic.txt`, converted for MeCab. To
+make `dic.zip`, which `nostr-buzzword` loads from the current directory (set
+$DICT to use another path), on Debian:
+
+```
+sudo apt install mecab-utils mecab-ipadic
+go run ./cmd/mecabdict -out dic.zip
+```
+
+The Docker image contains it.
+
 Bots listed on https://github.com/nostr-jp/botlist are ignored automatically. The list is fetched at startup and every 6 hours, so a newly registered bot takes effect without a redeploy. Set $BOTLIST_URL to use another list, or set it empty to disable the fetch.
 
 If you would like to ignore some npub(s) in addition to that list, set $IGNORES for the path to the ignores.txt which is listed npub hex.
 
-If you would like to use user dictionary to use customized tokenizer, set $USERDIC for the path to the userdic.txt written as mecab dictionary format.
+If you would like to add words, edit `userdic.txt` and make the dictionary again. `-userdic` of `cmd/mecabdict` takes another file.
 
 ## License
 

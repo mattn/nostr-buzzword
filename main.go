@@ -23,9 +23,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/ikawaha/kagome-dict-ipa-neologd"
-	"github.com/ikawaha/kagome-dict/dict"
-	"github.com/ikawaha/kagome/v2/tokenizer"
 	"github.com/mattn/go-nostrbuild"
 	nostr "github.com/nbd-wtf/go-nostr"
 	"github.com/nbd-wtf/go-nostr/nip05"
@@ -106,8 +103,7 @@ func (i *HotItem) rankable() bool {
 }
 
 var (
-	d     *dict.Dict
-	t     *tokenizer.Tokenizer
+	t     *tokenizer
 	mu    sync.Mutex
 	words []Word
 )
@@ -224,16 +220,16 @@ func isNoiseWord(s string) bool {
 	return false
 }
 
-func isWhiteSpace(d *dict.Dict, c []string) bool {
+func isWhiteSpace(c []string) bool {
 	// the IPA dictionary tags a space as 記号,空白
 	return len(c) >= 2 && c[0] == "記号" && c[1] == "空白"
 }
 
-func isSymbolWord(d *dict.Dict, c []string) bool {
+func isSymbolWord(c []string) bool {
 	return len(c) == 0 || c[0] == "記号"
 }
 
-func isIgnoreKind(d *dict.Dict, c []string) bool {
+func isIgnoreKind(c []string) bool {
 	if len(c) == 0 {
 		return true
 	}
@@ -811,7 +807,11 @@ func collectWords(ev *nostr.Event) {
 	if strings.ContainsAny(ev.Content, " \t\n") && !reJapanese.MatchString(ev.Content) {
 		return
 	}
-	tokens := t.Tokenize(normalize(ev.Content))
+	tokens, err := t.Tokenize(normalize(ev.Content))
+	if err != nil {
+		log.Println("tokenize:", err)
+		return
+	}
 	seen := map[string]struct{}{}
 	prev := ""
 	prevprev := ""
@@ -835,9 +835,9 @@ func collectWords(ev *nostr.Event) {
 	}
 
 	for _, token := range tokens {
-		cc := token.Features()
+		cc := token.Features
 
-		if isWhiteSpace(d, cc) {
+		if isWhiteSpace(cc) {
 			spaced = true
 			continue
 		}
@@ -851,7 +851,7 @@ func collectWords(ev *nostr.Event) {
 		// Treat as a symbol any token that has no letters/digits. The IPA
 		// dictionary classifies operators like "+" and "-" as 名詞 サ変接続,
 		// so without this they would slip through and be ranked.
-		if isSymbolWord(d, cc) || !reWordChar.MatchString(token.Surface) {
+		if isSymbolWord(cc) || !reWordChar.MatchString(token.Surface) {
 			flush()
 			continue
 		}
@@ -943,13 +943,13 @@ func main() {
 	var ver, tt bool
 	var botlistURL string
 	var ignoresFile string
-	var userdicFile string
+	var dictFile string
 	var badwordsFile string
 	flag.BoolVar(&tt, "t", false, "test")
 	flag.BoolVar(&ver, "version", false, "show version")
 	flag.StringVar(&ignoresFile, "ignores", env("IGNORES", "ignores.txt"), "path to ignores.txt")
 	flag.StringVar(&badwordsFile, "badwords", env("BADWORDS", "badwords.txt"), "path to badwords.txt")
-	flag.StringVar(&userdicFile, "userdic", env("USERDIC", "userdic.txt"), "path to userdic.txt")
+	flag.StringVar(&dictFile, "dict", env("DICT", "dic.zip"), "path to the dictionary made by cmd/mecabdict")
 	// LookupEnv, not env, so that BOTLIST_URL= disables the fetch instead of
 	// falling back to the default
 	botlistDefault := defaultBotlistURL
@@ -965,18 +965,7 @@ func main() {
 	}
 
 	var err error
-	d = ipaneologd.Dict()
-
-	// load userdic.txt
-	udict, err := dict.NewUserDict(userdicFile)
-	if err == nil {
-		t, err = tokenizer.New(d, tokenizer.UserDict(udict), tokenizer.OmitBosEos())
-	} else {
-		// a broken userdic.txt used to be swallowed here, leaving the whole
-		// user dictionary silently unused
-		log.Printf("cannot load %s: %v", userdicFile, err)
-		t, err = tokenizer.New(d, tokenizer.OmitBosEos())
-	}
+	t, err = newTokenizer(dictFile)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -8,3 +8,4 @@ k8s
 *.sh
 *.bat
 *.cmd
+/dic.zip
