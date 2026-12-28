@@ -6,10 +6,11 @@ require (
 	github.com/fogleman/gg v1.3.0
 	github.com/ikawaha/kagome-dict v1.1.6
 	github.com/ikawaha/kagome-dict-ipa-neologd v0.3.2
-	github.com/ikawaha/kagome/v2 v2.10.2
+	github.com/mattn/go-mecab-wasm2go v0.0.1
 	github.com/mattn/go-nostrbuild v0.0.10
 	github.com/nbd-wtf/go-nostr v0.52.3
 	golang.org/x/image v0.34.0
+	golang.org/x/text v0.32.0
 )
 
 require (
