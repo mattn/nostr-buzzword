@@ -31,7 +31,7 @@ import (
 
 const name = "nostr-buzzword"
 
-const version = "0.0.131"
+const version = "0.0.132"
 
 var revision = "HEAD"
 
