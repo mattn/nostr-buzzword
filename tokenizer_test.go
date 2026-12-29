@@ -10,7 +10,7 @@ import (
 
 // TestCollectWords needs the dictionary cmd/mecabdict made.
 func TestCollectWords(t2 *testing.T) {
-	name := env("DICT", "dic.zip")
+	name := env("DICT", "dic")
 	if _, err := os.Stat(name); err != nil {
 		t2.Skip(err)
 	}

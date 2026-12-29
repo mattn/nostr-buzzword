@@ -1,9 +1,8 @@
 package main
 
 import (
-	"archive/zip"
+	"os"
 	"regexp"
-	"runtime/debug"
 	"strings"
 
 	mecab "github.com/mattn/go-mecab-wasm2go"
@@ -20,20 +19,13 @@ type tokenizer struct {
 	tagger mecab.MeCab
 }
 
-// newTokenizer loads the dictionary from a zip file.
+// newTokenizer loads the dictionary from a directory. Its files are mapped
+// into memory, not read.
 func newTokenizer(name string) (*tokenizer, error) {
-	r, err := zip.OpenReader(name)
+	tagger, err := mecab.NewFS(os.DirFS(name), map[string]string{"dicdir": ".", "userdic": "user.dic"})
 	if err != nil {
 		return nil, err
 	}
-	defer r.Close()
-	tagger, err := mecab.NewFS(r, map[string]string{"dicdir": ".", "userdic": "user.dic"})
-	if err != nil {
-		return nil, err
-	}
-	// give what was allocated while loading back to the OS instead of letting
-	// it sit in the heap.
-	debug.FreeOSMemory()
 	return &tokenizer{tagger: tagger}, nil
 }
 
