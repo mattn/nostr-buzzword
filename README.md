@@ -19,12 +19,12 @@ go install github.com/mattn/nostr-buzzword@latest
 ```
 
 It needs a dictionary: ipa-neologd and `userdic.txt`, converted for MeCab. To
-make `dic.zip`, which `nostr-buzzword` loads from the current directory (set
+make `dic`, which `nostr-buzzword` loads from the current directory (set
 $DICT to use another path), on Debian:
 
 ```
 sudo apt install mecab-utils mecab-ipadic
-go run ./cmd/mecabdict -out dic.zip
+go run ./cmd/mecabdict -out dic
 ```
 
 The Docker image contains it.

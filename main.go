@@ -949,7 +949,7 @@ func main() {
 	flag.BoolVar(&ver, "version", false, "show version")
 	flag.StringVar(&ignoresFile, "ignores", env("IGNORES", "ignores.txt"), "path to ignores.txt")
 	flag.StringVar(&badwordsFile, "badwords", env("BADWORDS", "badwords.txt"), "path to badwords.txt")
-	flag.StringVar(&dictFile, "dict", env("DICT", "dic.zip"), "path to the dictionary made by cmd/mecabdict")
+	flag.StringVar(&dictFile, "dict", env("DICT", "dic"), "path to the dictionary made by cmd/mecabdict")
 	// LookupEnv, not env, so that BOTLIST_URL= disables the fetch instead of
 	// falling back to the default
 	botlistDefault := defaultBotlistURL

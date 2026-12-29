@@ -2,14 +2,13 @@
 //
 // It converts the ipa-neologd dictionary of kagome and userdic.txt, so that
 // the words and their costs are the same as with kagome, and compiles them
-// with mecab-dict-index into a zip file. Of the features it keeps only the
+// with mecab-dict-index into a directory. Of the features it keeps only the
 // first two, the part of speech, which is all nostr-buzzword looks at. That
 // saves a third of the memory. It needs the mecab-utils and mecab-ipadic
 // packages of Debian.
 package main
 
 import (
-	"archive/zip"
 	"bufio"
 	"bytes"
 	"encoding/binary"
@@ -45,7 +44,7 @@ func main() {
 	index := flag.String("index", "/usr/lib/mecab/mecab-dict-index", "path to mecab-dict-index")
 	ipadic := flag.String("ipadic", "/usr/share/mecab/dic/ipadic", "source directory of the IPA dictionary, in EUC-JP")
 	userdic := flag.String("userdic", "userdic.txt", "user dictionary of kagome")
-	out := flag.String("out", "dic.zip", "output file")
+	out := flag.String("out", "dic", "output directory")
 	flag.Parse()
 
 	if err := build(*index, *ipadic, *userdic, *out); err != nil {
@@ -53,14 +52,13 @@ func main() {
 	}
 }
 
-func build(index, ipadic, userdic, out string) error {
+func build(index, ipadic, userdic, dic string) error {
 	tmp, err := os.MkdirTemp("", "mecabdict-*")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	dic := filepath.Join(tmp, "dic")
-	if err := os.Mkdir(dic, 0o755); err != nil {
+	if err := os.MkdirAll(dic, 0o755); err != nil {
 		return err
 	}
 
@@ -120,16 +118,7 @@ func build(index, ipadic, userdic, out string) error {
 	if err := writeFile(csv, func(w *bufio.Writer) error { return writeUser(w, userdic) }); err != nil {
 		return err
 	}
-	if err := run(index, "-d", tmp, "-u", filepath.Join(dic, "user.dic"), "-f", "utf8", "-t", "utf8", csv); err != nil {
-		return err
-	}
-	return writeFile(out, func(w *bufio.Writer) error {
-		zw := zip.NewWriter(w)
-		if err := zw.AddFS(os.DirFS(dic)); err != nil {
-			return err
-		}
-		return zw.Close()
-	})
+	return run(index, "-d", tmp, "-u", filepath.Join(dic, "user.dic"), "-f", "utf8", "-t", "utf8", csv)
 }
 
 func run(name string, args ...string) error {
